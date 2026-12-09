@@ -107,3 +107,34 @@ test('example templates: every Pandapi node has valid input', () => {
 		}
 	}
 });
+
+test('execute: Google review alerts with competitors only, sample places never sent', async () => {
+	const ctx = makeContext({
+		params: { operation: 'googlereviews', myPlace: '', additionalFields: { competitors: 'https://maps.google.com/?cid=1\nChIJmzrzi9Y0K4gRgXUc3sTY7RU', watchName: 'pizza' }, options: {} },
+		request: (o) => (o.method === 'POST' ? { data: okRun } : [{ type: 'place', name: 'CN Tower', rating: 4.62, newReviews: 1 }]),
+	});
+	const [out] = await run(ctx);
+	assert.equal(out[0].json.rating, 4.62);
+	const post = ctx.calls[0];
+	assert.match(post.url, /\/acts\/blueberry_rainstorm~google-review-alerts\/runs$/);
+	assert.deepEqual(post.body.competitors, ['https://maps.google.com/?cid=1', 'ChIJmzrzi9Y0K4gRgXUc3sTY7RU']);
+	assert.equal(post.body.watchName, 'pizza');
+});
+
+test('execute: Google review alerts with no place gives a clear error', async () => {
+	const ctx = makeContext({ params: { operation: 'googlereviews', myPlace: '', additionalFields: {}, options: {} }, request: () => ({ data: okRun }) });
+	await assert.rejects(run(ctx), /fill at least one of: myPlace, competitors/);
+	assert.equal(ctx.calls.length, 0);
+});
+
+test('execute: Shopify reply reminders and category ranks reach the actor', async () => {
+	const ctx = makeContext({
+		params: { operation: 'shopify', apps: 'judgeme', additionalFields: { replyReminders: true, categoryRanks: true, categoryRankPages: 2 }, options: {} },
+		request: (o) => (o.method === 'POST' ? { data: okRun } : [{ type: 'summary' }]),
+	});
+	await run(ctx);
+	const body = ctx.calls[0].body;
+	assert.equal(body.replyReminders, true);
+	assert.equal(body.categoryRanks, true);
+	assert.equal(body.categoryRankPages, 2);
+});
