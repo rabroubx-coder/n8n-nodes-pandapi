@@ -324,14 +324,15 @@ export const TOOLS: PandapiTool[] = [
 			},
 			"sources": {
 				"type": "array",
-				"description": "Portals to search. Default all.",
+				"description": "Portals to search. Default: the 6 procurement portals. Add grants for US federal grants (Grants.gov).",
 				"itemsEnum": [
 					"sam",
 					"ted",
 					"uk-fts",
 					"uk-cf",
 					"canadabuys",
-					"worldbank"
+					"worldbank",
+					"grants"
 				],
 				"itemsType": "string"
 			},
@@ -376,6 +377,21 @@ export const TOOLS: PandapiTool[] = [
 				"type": "integer",
 				"description": "Max notices in total. Default 50 here.",
 				"minimum": 1
+			},
+			"grantEligibility": {
+				"type": "array",
+				"description": "With source grants: keep grants open to these applicant types (unrestricted grants always kept).",
+				"itemsEnum": [
+					"nonprofits",
+					"small-businesses",
+					"for-profits",
+					"higher-education",
+					"local-governments",
+					"state-governments",
+					"tribes",
+					"individuals"
+				],
+				"itemsType": "string"
 			}
 		}
 	},
@@ -572,6 +588,10 @@ export const TOOLS: PandapiTool[] = [
 					"topGrossing"
 				],
 				"itemsType": "string"
+			},
+			"replyReminders": {
+				"type": "boolean",
+				"description": "List each app's 1-3 star reviews from the last 30 days with no developer reply. Free."
 			}
 		}
 	},
@@ -948,7 +968,7 @@ export const TOOLS: PandapiTool[] = [
 		"actor": "blueberry_rainstorm/shopify-app-store-reviews",
 		"title": "Shopify App Store reviews and app data",
 		"action": "Get Shopify App Store reviews",
-		"description": "Get Shopify App Store reviews (stars, text, date, merchant country, how long they used the app, developer reply) and app details (rating histogram, every pricing plan, developer, launch date, Built for Shopify, categories), plus a free per-app summary with reply rate, complaints and suspicious-review signals (bursts, day-one 5-star reviews, repeated wording) scored 0-100. Apps are apps.shopify.com links or handles like judgeme. Rows have type app, review, summary or problem.",
+		"description": "Get Shopify App Store reviews (stars, text, date, merchant country, how long they used the app, developer reply) and app details (rating histogram, every pricing plan, developer, launch date, Built for Shopify, categories), plus a free per-app summary with reply rate, complaints and suspicious-review signals scored 0-100. onlyNewReviews returns only reviews since the last run, replyReminders lists unanswered 1-3 star reviews of the last 30 days, categoryRanks gives each app's rank in its App Store categories. Apps are apps.shopify.com links or handles like judgeme. Rows have type app, review, summary, digest or problem.",
 		"baseInput": {
 			"apps": []
 		},
@@ -1006,6 +1026,74 @@ export const TOOLS: PandapiTool[] = [
 			"includeAppDetails": {
 				"type": "boolean",
 				"description": "One app row with pricing plans and histogram. Default true."
+			},
+			"onlyNewReviews": {
+				"type": "boolean",
+				"description": "Return only reviews posted since the last run with the same apps (first run saves a baseline)."
+			},
+			"monitorKey": {
+				"type": "string",
+				"description": "Name of the monitoring history, to keep watch lists apart."
+			},
+			"replyReminders": {
+				"type": "boolean",
+				"description": "List each app's 1-3 star reviews from the last 30 days with no developer reply. Free."
+			},
+			"categoryRanks": {
+				"type": "boolean",
+				"description": "Each app's position in its App Store categories (Shopify's own order), with rank moves when monitoring. Free."
+			},
+			"categoryRankPages": {
+				"type": "integer",
+				"description": "Category pages to read, 24 apps each. Default 5 (top 120).",
+				"minimum": 1,
+				"maximum": 20
+			}
+		}
+	},
+	{
+		"key": "googlereviews",
+		"actor": "blueberry_rainstorm/google-review-alerts",
+		"title": "Google review alerts for a business and its competitors",
+		"action": "Get Google review alerts for places",
+		"description": "Watch Google Maps places (your business and competitors): exact rating (2 decimals), review count, 1-5 star counts and, from the second run on, new reviews with their stars, removed reviews, rating change, new reviews in the last 7 and 30 days and a competitor race. Input Google Maps place links, ?cid= links or place IDs (ChIJ...). Rows have type place (with reviewsUrl), review (new reviews Google highlights, with text), digest (short email-style report) or problem. The first run saves the starting point.",
+		"baseInput": {
+			"competitors": []
+		},
+		"defaults": {},
+		"required": [],
+		"anyOf": [
+			[
+				"myPlace"
+			],
+			[
+				"competitors"
+			]
+		],
+		"main": [
+			"myPlace"
+		],
+		"params": {
+			"myPlace": {
+				"type": "string",
+				"description": "Your business: a Google Maps place link (from the address bar) or place ID (ChIJ...)."
+			},
+			"competitors": {
+				"type": "array",
+				"description": "Competitors' Google Maps links or place IDs. Up to 100 places in total.",
+				"itemsType": "string"
+			},
+			"watchName": {
+				"type": "string",
+				"description": "Name of the watch history; each run compares with the last run of the same name or place list."
+			},
+			"includeReviewerNames": {
+				"type": "boolean",
+				"description": "Add reviewer names to review rows. Default false."
+			},
+			"language": {
+				"type": "string",
+				"description": "Two-letter language for place names and categories. Default en."
 			}
 		}
 	},
@@ -1014,7 +1102,7 @@ export const TOOLS: PandapiTool[] = [
 		"actor": "blueberry_rainstorm/shopify-products-price-monitor",
 		"title": "Shopify and WooCommerce store products and prices",
 		"action": "Get store products and prices",
-		"description": "Every product of a Shopify or WooCommerce store (detected automatically): title, price, compareAtPrice, discount, currency, variants with SKU and stock status, vendor, product type, url, images. Input store links or domains, a Shopify collection or a WooCommerce category link. Plus one free 'summary' row per store (product counts, price range and median, share on sale, out of stock, top vendors). With monitorChanges, later runs return only changes: new and removed products, price drops and increases, out of stock and back in stock. Good for price tracking and competitor catalogs.",
+		"description": "Every product of a Shopify or WooCommerce store (detected automatically): title, price, compareAtPrice, discount, currency, variants with SKU and stock, vendor, product type, url, images, plus one free 'summary' row per store. Input store links or domains, a Shopify collection or a WooCommerce category link. myStore puts your own price next to each matching competitor product and lists who undercuts you; minimumPrices flags sellers below a minimum price (MAP); markets reads Shopify prices per country. With monitorChanges, later runs return only changes: new and removed products, price moves, stock changes.",
 		"baseInput": {
 			"stores": []
 		},
@@ -1056,6 +1144,20 @@ export const TOOLS: PandapiTool[] = [
 			"includeDescription": {
 				"type": "boolean",
 				"description": "Plain-text product descriptions. Default false here (smaller rows)."
+			},
+			"myStore": {
+				"type": "string",
+				"description": "Your own store link. Matching competitor products (same SKU, or brand and name) get your price and an undercut flag. Not charged."
+			},
+			"minimumPrices": {
+				"type": "array",
+				"description": "Minimum advertised prices, one per line: \"Tree Runner = 98\" or \"SKU TR-001 = 98\". Rows get belowMinimumPrice.",
+				"itemsType": "string"
+			},
+			"markets": {
+				"type": "array",
+				"description": "Two-letter country codes (CA, GB, DE): read each Shopify store once per country, at that country's prices and currency.",
+				"itemsType": "string"
 			}
 		}
 	},
@@ -1064,7 +1166,7 @@ export const TOOLS: PandapiTool[] = [
 		"actor": "blueberry_rainstorm/website-tech-stack-detector",
 		"title": "Website tech stack, socials and contacts",
 		"action": "Detect a website tech stack",
-		"description": "What websites run, from 7,700 technologies: CMS, ecommerce platform, analytics, ad pixels, tag managers, marketing tools, live chat, payments, JavaScript frameworks, CDN, hosting and email provider (from DNS), with version and confidence. The same row has the site's social profiles (LinkedIn, X, Instagram...), public emails, phone and contact page. One row per site (host, reachable, category fields, technologies list, techCount, problem). With monitorChanges, later runs return only sites whose stack changed (techAdded, techRemoved). Good for lead lists by technology and competitor research.",
+		"description": "What websites run, from 7,700 technologies: CMS, ecommerce, analytics, ad pixels, marketing tools, live chat, payments, frameworks, CDN, hosting and email provider (from DNS), with confidence, plus the site's social profiles, public emails, phone and contact page. One row per site (host, reachable, category fields, technologies, techCount, problem). Shopify stores also get their installed apps and theme. watchTechnologies limits results, charges and alerts to the apps or categories you name. With monitorChanges, later runs return only sites whose stack changed (techAdded, techRemoved). Good for tech lead lists and app install alerts.",
 		"baseInput": {
 			"websites": []
 		},
@@ -1105,6 +1207,15 @@ export const TOOLS: PandapiTool[] = [
 			"monitorKey": {
 				"type": "string",
 				"description": "Name of the monitoring history."
+			},
+			"watchTechnologies": {
+				"type": "array",
+				"description": "Only these apps, tools or categories (Judge.me, Klaviyo, Reviews, Shopify themes). Only sites using one are charged; monitoring reports only their adds and removals.",
+				"itemsType": "string"
+			},
+			"checkProductPage": {
+				"type": "boolean",
+				"description": "Shopify stores: read one product page too, where review and upsell apps load. Default true, no extra cost."
 			}
 		}
 	},
